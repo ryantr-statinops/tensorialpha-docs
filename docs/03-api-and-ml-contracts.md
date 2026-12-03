@@ -3,7 +3,7 @@
 ## Tổng quan
 
 Mọi giao tiếp giữa 3 repo triển khai chỉ đi qua **2 ranh giới hợp đồng chính**:
-1. **Frontend ↔ FastAPI (`MarketStream`):** REST JSON + WebSocket (giữ số tài chính dạng `string`).
+1. **Frontend ↔ FastAPI (`tensorialpha-data-platform`):** REST JSON + WebSocket (giữ số tài chính dạng `string`).
 2. **FastAPI ↔ ML Service (`tensorialpha-ml`):** HTTP JSON nội bộ nhận chuỗi OHLCV và trả về chuỗi dự báo Kronos.
 
 ```mermaid
@@ -30,7 +30,7 @@ sequenceDiagram
 
 ---
 
-## 1. Hợp đồng FastAPI ↔ Frontend (`MarketStream` Sprint 6)
+## 1. Hợp đồng FastAPI ↔ Frontend (`tensorialpha-data-platform` Sprint 6)
 
 ### REST Endpoints dự kiến
 | Endpoint | Mục đích | Ghi chú |
@@ -57,4 +57,4 @@ sequenceDiagram
   - `sample_count`: Số đường Monte Carlo (ví dụ `1` cho point forecast, `10`–`20` cho dải xác suất).
 - **Output:**
   - Mảng `predictions` có độ dài `pred_len` với `timestamp`, `open`, `high`, `low`, `close`, `volume` (và `p10`/`p50`/`p90` nếu bật multi-sample).
-- **Lưu ý ranh giới kiểu dữ liệu:** `tensorialpha-ml` chuyển đổi `string`/`Decimal` sang `float` tại adapter đầu vào của PyTorch, không thay đổi chuẩn `Decimal` của `MarketStream`.
+- **Lưu ý ranh giới kiểu dữ liệu:** `tensorialpha-ml` chuyển đổi `string`/`Decimal` sang `float` tại adapter đầu vào của PyTorch, không thay đổi chuẩn `Decimal` của `tensorialpha-data-platform`.
