@@ -13,7 +13,7 @@ flowchart TB
     PROJ["GitHub Project (Roadmap & Board)"]
     DOCS["tensorialpha-docs (Architecture, Contracts, Roadmap)"]
 
-    DOCS -->|Định nghĩa Contract & Spec| R1["MarketStream (Repo 1: Data + FastAPI)"]
+    DOCS -->|Định nghĩa Contract & Spec| R1["tensorialpha-data-platform (Repo 1: Data + FastAPI)"]
     DOCS -->|Định nghĩa ML Contract| R2["tensorialpha-ml (Repo 2: Kronos)"]
     DOCS -->|Định nghĩa UI Spec & OpenAPI| R3["tensorialpha-web (Repo 3: Vite + TS)"]
 
@@ -30,7 +30,7 @@ flowchart TB
 | Repo | Phạm vi quản lý | Lý do tách / gộp |
 |---|---|---|
 | **tensorialpha-docs** | Tài liệu kiến trúc, Contracts, Roadmap | Nơi chốt thiết kế trước khi code ở các repo triển khai |
-| **MarketStream** | Ingestion, Processing, Redpanda, TimescaleDB, FastAPI | 3 service dùng chung Pydantic v2 contracts & Docker network |
+| **tensorialpha-data-platform** | Ingestion, Processing, Redpanda, TimescaleDB, FastAPI | 3 service dùng chung Pydantic v2 contracts (`marketstream`) & Docker network |
 | **tensorialpha-ml** | Model weights, PyTorch inference, fine-tuning | Tránh xung đột dependency & cô lập tài nguyên RAM/GPU |
 | **tensorialpha-web** | Vite, React, TypeScript, Charts | Độc lập vòng đời build/deploy static lên Vercel/Cloudflare Pages |
 
@@ -40,6 +40,6 @@ flowchart TB
 
 Mọi Issue/Task từ cả 4 repo được gắn vào cùng 1 **GitHub Project** với 3 Custom Fields chuẩn:
 
-- **`Repo`:** `tensorialpha-docs` · `MarketStream` · `tensorialpha-ml` · `tensorialpha-web`
+- **`Repo`:** `tensorialpha-docs` · `tensorialpha-data-platform` · `tensorialpha-ml` · `tensorialpha-web`
 - **`Phase`:** `Phase 1: FastAPI` · `Phase 2: Vite UI` · `Phase 3: Kronos ML` · `Phase 4: Deploy`
 - **`Priority`:** `P0 (Core)` · `P1 (Important)` · `P2 (Nice-to-have)`
