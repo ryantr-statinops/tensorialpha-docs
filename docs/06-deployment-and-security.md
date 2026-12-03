@@ -4,13 +4,13 @@
 
 Để TensoriAlpha hoạt động như một trang web cá nhân 24/7, hệ thống áp dụng mô hình **Deploy Hybrid**:
 - **Frontend (`tensorialpha-web`):** Build thành static files, host trên **Cloudflare Pages / Vercel** (hoặc Nginx).
-- **Backend & Data (`MarketStream` + `tensorialpha-ml`):** Chạy qua Docker trên **VPS / Home Server**.
+- **Backend & Data (`tensorialpha-data-platform` + `tensorialpha-ml`):** Chạy qua Docker trên **VPS / Home Server**.
 
 ```mermaid
 flowchart LR
     USER["Trình duyệt cá nhân"] -->|HTTPS| CDN["Cloudflare Pages / Vercel (Vite Static)"]
     USER -->|HTTPS & WSS| EDGE["Reverse Proxy + Auth (Cloudflare Tunnel / Caddy)"]
-    EDGE --> API["FastAPI Gateway (MarketStream)"]
+    EDGE --> API["FastAPI Gateway (tensorialpha-data-platform)"]
     API --> CORE["Ingestion + Redpanda + Processing + TimescaleDB"]
     API --> ML["Kronos ML Container (tensorialpha-ml)"]
 ```
@@ -21,7 +21,7 @@ flowchart LR
 
 | Thành phần | RAM ước tính | Ghi chú |
 |---|---|---|
-| **MarketStream Core** (Ingestion, Processing, Redpanda, TimescaleDB, Prometheus, Grafana) | ~3.0 – 4.5 GB | Chạy liên tục 24/7 |
+| **tensorialpha-data-platform Core** (Ingestion, Processing, Redpanda, TimescaleDB, Prometheus, Grafana) | ~3.0 – 4.5 GB | Chạy liên tục 24/7 |
 | **FastAPI Gateway** | ~0.3 – 0.5 GB | Nhẹ, phụ thuộc lượng kết nối WS |
 | **Kronos ML** (`Kronos-mini` 4.1M / `small` 24.7M trên CPU/GPU) | ~1.5 – 3.5 GB | Nên tách container, đặt memory limit |
 | **Khuyến nghị tổng VPS** | **8 GB RAM / 4 vCPU** | Tối thiểu 4 GB RAM nếu chưa bật Kronos |
