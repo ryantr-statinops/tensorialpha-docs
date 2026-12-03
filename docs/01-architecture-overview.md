@@ -4,9 +4,9 @@
 
 TensoriAlpha tách rõ **tầng dữ liệu thời gian thực**, **tầng API phân phối**, **tầng AI/ML**, và **tầng giao diện** thành 5 services độc lập:
 
-1. **Ingestion Service** (`MarketStream`): Hút stream Binance Spot (`BTCUSDT`) đẩy vào Redpanda.
-2. **Processing Service** (`MarketStream`): Validate Pydantic v2, tái tạo L2 Order Book, ghi Bronze Parquet & Silver/Gold TimescaleDB.
-3. **API / Distribution Service** (`MarketStream`): FastAPI REST + WebSocket làm cổng giao tiếp duy nhất cho bên ngoài.
+1. **Ingestion Service** (`tensorialpha-data-platform`): Hút stream Binance Spot (`BTCUSDT`) đẩy vào Redpanda.
+2. **Processing Service** (`tensorialpha-data-platform`): Validate Pydantic v2, tái tạo L2 Order Book, ghi Bronze Parquet & Silver/Gold TimescaleDB.
+3. **API / Distribution Service** (`tensorialpha-data-platform`): FastAPI REST + WebSocket làm cổng giao tiếp duy nhất cho bên ngoài.
 4. **ML Inference Service** (`tensorialpha-ml`): Chạy PyTorch (`Kronos`) dự báo chuỗi K-line OHLCV.
 5. **Frontend** (`tensorialpha-web`): Giao diện Vite + TypeScript hiển thị biểu đồ, sổ lệnh và kết quả dự báo.
 
