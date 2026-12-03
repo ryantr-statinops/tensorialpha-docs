@@ -1,7 +1,7 @@
 # TensoriAlpha — Quant Market Data & Forecasting Platform
 
 **TensoriAlpha** là hệ sinh thái Quant cá nhân gồm **5 Services** chạy trên **3 Repo triển khai** (+ 1 Repo tài liệu tổng quan này), kết hợp:
-- **Real-time Market Data Engineering** (`MarketStream` — Binance Spot `BTCUSDT`, Redpanda, L2 Order Book, Medallion Parquet/TimescaleDB).
+- **Real-time Market Data Engineering** (`tensorialpha-data-platform`, engine lõi `marketstream` — Binance Spot `BTCUSDT`, Redpanda, L2 Order Book, Medallion Parquet/TimescaleDB).
 - **AI Time-Series Forecasting** (`Kronos` — Foundation model dự báo chuỗi K-line OHLCV).
 - **Interactive Web Terminal** (`Vite + TypeScript` — biểu đồ nến, L2 Order Book & đường dự báo).
 
@@ -13,7 +13,7 @@
 flowchart LR
     EXT["Binance Spot (WS & REST)"] -->|WS & REST| S1
 
-    subgraph R1["Repo 1: MarketStream (Data Platform)"]
+    subgraph R1["Repo 1: tensorialpha-data-platform"]
         S1["1. Ingestion Service"] -->|aiokafka| RP[("Redpanda (3 Topics)")]
         RP -->|aiokafka| S2["2. Processing Service (L2 Order Book)"]
         S2 -->|Append| BR[("Bronze Parquet")]
@@ -41,7 +41,7 @@ flowchart LR
 | Repo | Vai trò | Tech Stack chính | Trạng thái |
 |---|---|---|---|
 | **tensorialpha-docs** *(Repo này)* | Kiến trúc tổng thể, Contracts, Roadmap | Markdown, Mermaid, GitHub Projects | Đang hoạt động |
-| **[MarketStream](https://github.com/ryantr-statinops/MarketStream)** | Data Platform (Ingestion, Processing, FastAPI) | Python 3.11+, `asyncio`, Redpanda, Pydantic v2, TimescaleDB, FastAPI | MVP (Sprints 1–5) · Chờ Sprint 6 |
+| **[tensorialpha-data-platform](https://github.com/ryantr-statinops/tensorialpha-data-platform)** | Data Platform (Ingestion, Processing, FastAPI) | Python 3.11+, `asyncio`, Redpanda, Pydantic v2, TimescaleDB, FastAPI | MVP (Sprints 1–5) · Chờ Sprint 6 |
 | **tensorialpha-ml** | ML Forecasting Service (tích hợp Kronos) | Python, PyTorch, Hugging Face (`Kronos`), FastAPI | Dự kiến (Phase 3) |
 | **tensorialpha-web** | Personal Web Terminal | Vite, React, TypeScript, Tailwind, `lightweight-charts`, Zustand | Dự kiến (Phase 2) |
 
