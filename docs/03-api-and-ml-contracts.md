@@ -1,60 +1,64 @@
-# 03 — Hợp đồng giao tiếp API & ML (Contracts)
+# 03 — Hợp đồng Dữ liệu Firestore, GCS & Quy tắc MT5
 
 ## Tổng quan
 
-Mọi giao tiếp giữa 3 repo triển khai chỉ đi qua **2 ranh giới hợp đồng chính**:
-1. **Frontend ↔ FastAPI (`tensorialpha-data-platform`):** REST JSON + WebSocket (giữ số tài chính dạng `string`).
-2. **FastAPI ↔ ML Service (`tensorialpha-ml`):** HTTP JSON nội bộ nhận chuỗi OHLCV và trả về chuỗi dự báo Kronos.
+MVP loại bỏ ranh giới FastAPI/Redpanda/Kronos để dùng **2 kênh dữ liệu chính**:
+1. **Hot State trên Cloud Firestore (4 Collections):** Phục vụ giám sát realtime từ PWA và điều phối lệnh 1-chạm có kiểm soát.
+2. **Cold History Parquet trên GCS / BigQuery:** Lưu lịch sử nến, fills, spread/swap và equity để phân tích dài hạn với chi phí lưu trữ tối thiểu.
 
 ```mermaid
 sequenceDiagram
-    participant FE as "Vite Frontend"
-    participant API as "FastAPI Gateway"
-    participant DB as "TimescaleDB / Redpanda"
-    participant ML as "Kronos ML Service"
+    participant MT5 as "MT5 Terminal (mt5linux DEMO)"
+    participant BOT as "Local Portfolio Engine & Bridge"
+    participant FS as "Cloud Firestore (Hot State)"
+    participant GCS as "GCS / BigQuery (Cold Parquet)"
+    participant PWA as "Mobile PWA (Firebase Auth)"
 
-    FE->>API: "GET /api/v1/klines?symbol=BTCUSDT&interval=1m&limit=400"
-    API->>DB: "Query OHLCV"
-    DB-->>API: "Rows (NUMERIC -> string)"
-    API-->>FE: "JSON OHLCV[]"
-
-    FE->>API: "WSS /ws/v1/market/BTCUSDT"
-    DB-->>API: "Trade & L2 Depth Updates"
-    API-->>FE: "Realtime JSON Frames"
-
-    FE->>API: "POST /api/v1/forecast (lookback=400, pred_len=24)"
-    API->>ML: "POST /predict (OHLCV window)"
-    ML-->>API: "Predicted OHLCV + Quantiles"
-    API-->>FE: "Forecast JSON"
+    BOT->>MT5: "Fetch closed bars (UTC) & account state"
+    BOT->>MT5: "Delta-rebalance orders (DEMO only)"
+    BOT->>FS: "Write heartbeats/{node_id} & snapshots/{domain}"
+    BOT->>GCS: "Append daily Parquet (fills, spread, swap, equity)"
+    PWA->>FS: "Realtime subscribe (read-only)"
+    PWA->>FS: "Create commands/{cmd_id} (1-Tap Approve + TTL)"
+    BOT->>FS: "Poll commands/{cmd_id} -> Execute -> Ack"
 ```
 
 ---
 
-## 1. Hợp đồng FastAPI ↔ Frontend (`tensorialpha-data-platform` Sprint 6)
+## 1. Hợp đồng Firestore Hot State (4 Collections)
 
-### REST Endpoints dự kiến
-| Endpoint | Mục đích | Ghi chú |
-|---|---|---|
-| `GET /api/v1/health` | Kiểm tra trạng thái API, DB, Redpanda | Trả HTTP 200/503 |
-| `GET /api/v1/klines` | Lấy nến lịch sử (`symbol`, `interval`, `limit`) | Dữ liệu chuẩn UTC |
-| `GET /api/v1/orderbook/snapshot` | Lấy snapshot L2 Order Book hiện tại | Top Bids/Asks |
-| `POST /api/v1/forecast` | Gọi `tensorialpha-ml` dự báo tương lai | Cache ngắn hạn theo nến đóng |
-
-### WebSocket Stream (`/ws/v1/market/{symbol}`)
-- Kênh `trade`: `{ "type": "trade", "ts": 1733240000000, "price": "96500.10", "qty": "0.02500000", "side": "buy" }`
-- Kênh `depth`: `{ "type": "depth", "ts": 1733240000100, "bids": [["96500.00", "1.20"]], "asks": [["96501.00", "0.85"]] }`
-- **Quy tắc Precision:** Giá và khối lượng truyền qua JSON dưới dạng **`string`** để không mất độ chính xác của `Decimal` ở tầng Python.
+| Collection | Single-Writer | Nội dung cốt lõi | Ghi chú |
+|---|---|---|---|
+| `heartbeats/{node_id}` | Local Bridge | `status`, `trade_mode` (`DEMO`), `last_bar_utc`, `mt5_connected`, `updated_at` | Phát hiện node treo / mất kết nối |
+| `snapshots/{domain}` | Local Bridge / Cloud Agent | `domain` (`portfolio`, `positions`, `exposure`, `wqb_summary`), `equity`, `drawdown`, `sleeves`, `fx_exposure_8ccy`, `updated_at` | Đọc trực tiếp bởi PWA |
+| `alerts/{id}` | Local Bridge / Cloud Agent | `severity` (`info`, `warn`, `critical`), `source`, `message`, `ack`, `created_at` | Kích hoạt thông báo & audit |
+| `commands/{cmd_id}` | PWA (tạo) / Bridge (cập nhật status) | `action` (`pause`, `resume`, `kill_switch`, `rebalance_now`), `status` (`pending`, `approved`, `executed`, `expired`, `rejected`), `idempotency_key`, `expires_at`, `created_by_uid` | Bắt buộc **1-chạm Approve + TTL (`expires_at`)**, chống thực thi lặp bằng `idempotency_key` |
 
 ---
 
-## 2. Hợp đồng FastAPI ↔ Kronos ML (`tensorialpha-ml`)
+## 2. Cold History trên GCS / BigQuery
 
-- **Input (`POST /predict`):**
-  - `symbol`: `"BTCUSDT"`
-  - `interval`: `"1m"` (hoặc `"5m"`, `"15m"`, `"1h"`)
-  - `candles`: Mảng `lookback` nến (khuyến nghị `400`–`512` nến) gồm `timestamp` (UTC), `open`, `high`, `low`, `close`, `volume`.
-  - `pred_len`: Số nến cần dự báo (ví dụ `24`).
-  - `sample_count`: Số đường Monte Carlo (ví dụ `1` cho point forecast, `10`–`20` cho dải xác suất).
-- **Output:**
-  - Mảng `predictions` có độ dài `pred_len` với `timestamp`, `open`, `high`, `low`, `close`, `volume` (và `p10`/`p50`/`p90` nếu bật multi-sample).
-- **Lưu ý ranh giới kiểu dữ liệu:** `tensorialpha-ml` chuyển đổi `string`/`Decimal` sang `float` tại adapter đầu vào của PyTorch, không thay đổi chuẩn `Decimal` của `tensorialpha-data-platform`.
+- **Định dạng:** Apache Parquet phân vùng theo ngày (`dt=YYYY-MM-DD`).
+- **Dữ liệu lưu trữ:** Equity curve, lịch sử vị thế, fills, **spread và swap thực tế** tại thời điểm khớp lệnh, và Experiment Ledger của WQB (Phase 1C).
+- **Truy vấn:** Đọc trực tiếp qua BigQuery External Table hoặc DuckDB/Pandas cục bộ khi cần backtest/audit.
+
+---
+
+## 3. Quy tắc MT5 Cross-Sectional Execution & Reconcile (Phase 1A)
+
+1. **Guardrail `trade_mode == DEMO`:** Bridge và Engine kiểm tra `account_info().trade_mode == ACCOUNT_TRADE_MODE_DEMO` trước mọi chu kỳ; từ chối khởi động hoặc kích hoạt kill-switch nếu sai.
+2. **Closed Bar UTC:** Mọi tín hiệu cross-sectional chỉ tính trên **nến đã đóng theo chuẩn UTC** (không dùng tick/nến đang chạy để tránh repaint).
+3. **Tách Sleeve theo Asset Class & FX 8-Currency Exposure:**
+   - Tách ngân sách rủi ro theo từng sleeve (FX, Metals/Commodities, Indices, Crypto CFD nếu có).
+   - Với sleeve **FX**, kiểm soát tổng exposure ròng theo **8 đồng tiền cơ sở** (`USD`, `EUR`, `GBP`, `JPY`, `CHF`, `CAD`, `AUD`, `NZD`) để tránh dồn rủi ro vào một đồng tiền.
+4. **Volatility Scaling trước khi làm tròn Lot:**
+   - Tính trọng số mục tiêu theo biến động (inverse-volatility / target-vol scaling) **trước**, sau đó mới quy đổi sang khối lượng và làm tròn theo `volume_step` (`0.01` lot) và `volume_min`/`volume_max` của symbol.
+5. **Delta-Rebalancing & Reconcile:**
+   - Chỉ gửi lệnh chênh lệch (`target_lots - current_lots`) vượt ngưỡng deadband để giảm chi phí spread.
+   - Reconcile trạng thái thực tế từ MT5 sau mỗi chu kỳ, ghi nhận **spread và swap thực tế**, và kích hoạt **kill-switch** nếu drawdown hoặc lỗi khớp lệnh vượt ngưỡng.
+
+---
+
+## 4. Hợp đồng Deferred / Optional (Phase 2)
+
+> Các hợp đồng **Binance Spot REST/WSS (`klines`, `depth@100ms`)** và **Kronos ML (`POST /predict`)** đã được chuyển sang trạng thái **Deferred / Optional (Phase 2)** và không triển khai trong MVP.

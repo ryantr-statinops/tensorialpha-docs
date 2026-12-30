@@ -1,57 +1,64 @@
-# TensoriAlpha — Quant Market Data & Forecasting Platform
+# TensoriAlpha — Personal Quant & Trading OS
 
-**TensoriAlpha** là hệ sinh thái Quant cá nhân gồm **5 Services** chạy trên **3 Repo triển khai** (+ 1 Repo tài liệu tổng quan này), kết hợp:
-- **Real-time Market Data Engineering** (`tensorialpha-data-platform`, engine lõi `marketstream` — Binance Spot `BTCUSDT`, Redpanda, L2 Order Book, Medallion Parquet/TimescaleDB).
-- **AI Time-Series Forecasting** (`Kronos` — Foundation model dự báo chuỗi K-line OHLCV).
-- **Interactive Web Terminal** (`Vite + TypeScript` — biểu đồ nến, L2 Order Book & đường dự báo).
+**TensoriAlpha** là hệ điều hành Quant & Trading cá nhân theo kiến trúc **Hybrid (Local Execution + Serverless Cloud Control Plane)**, tối ưu chi phí vận hành (`~$0–$5/tháng`) bằng **Google AI Pro** ($10/tháng GCP credit + Firebase Always Free).
+
+Hệ thống loại bỏ các thành phần nặng hạ tầng khỏi MVP (Redpanda, TimescaleDB 8GB VPS, L2 Order Book, Kronos PyTorch) để tập trung vào:
+- **Phase 1A — Local Execution & Quant Core** (`tensorialpha-platform`): Bot giao dịch **MT5 Demo Cross-Sectional + Custom Portfolio** chạy trên **Linux (Wine `mt5linux`)**.
+- **Phase 1B — Serverless Cloud Control Plane & Mobile PWA** (`tensorialpha-web` + GCP/Firebase): Giám sát read-only trên di động, Cloud Agent (Gemini API) và cảnh báo realtime qua Firestore.
+- **Phase 1C — WorldQuant BRAIN (WQB) Automation Service**: Module tách độc lập khỏi stack MT5, kế thừa pattern 9 bước từ `Alpha_Stratergy_Agent` kèm Alpha Gate và human-in-the-loop khi submit.
 
 ---
 
-## Kiến trúc tổng thể (5 Services · 3 Repos)
+## Kiến trúc tổng thể Hybrid
 
 ```mermaid
 flowchart LR
-    EXT["Binance Spot (WS & REST)"] -->|WS & REST| S1
-
-    subgraph R1["Repo 1: tensorialpha-data-platform"]
-        S1["1. Ingestion Service"] -->|aiokafka| RP[("Redpanda (3 Topics)")]
-        RP -->|aiokafka| S2["2. Processing Service (L2 Order Book)"]
-        S2 -->|Append| BR[("Bronze Parquet")]
-        S2 -->|Upsert| TS[("Silver/Gold TimescaleDB")]
-        TS -->|SQL| S3["3. API Gateway (FastAPI REST + WS)"]
-        RP -.->|Stream| S3
+    subgraph LOCAL["Local Linux Host (Outbound-Only)"]
+        MT5["MT5 Terminal (Wine + mt5linux, DEMO)"]
+        BOT["Cross-Sectional Portfolio Engine"]
+        BRIDGE["Outbound Sync & Command Worker"]
+        MT5 <-->|Local IPC| BOT
+        BOT <--> BRIDGE
     end
 
-    subgraph R2["Repo 2: tensorialpha-ml"]
-        S4["4. ML Inference (Kronos PyTorch)"]
+    subgraph CLOUD["Serverless Cloud Control Plane (GCP / Firebase)"]
+        FS[("Cloud Firestore (Hot State: 4 Collections)")]
+        GCS[("GCS / BigQuery (Cold History Parquet)")]
+        CR["Cloud Run + Cloud Scheduler (Cloud Agent / Gemini API)"]
+        PWA["Firebase Hosting (Vite PWA) + Firebase Auth"]
+        CR <--> FS
+        CR --> GCS
+        PWA <-->|Realtime Read / 1-Tap Approve| FS
     end
 
-    subgraph R3["Repo 3: tensorialpha-web"]
-        S5["5. Frontend (Vite + TypeScript)"]
+    subgraph WQB["Phase 1C: WQB Automation Service (Độc lập)"]
+        WQB_SVC["Core Skills + Contest YAML + Ledger + Alpha Gate"]
     end
 
-    S3 <-->|HTTP / OHLCV & Forecast| S4
-    S5 <-->|HTTPS REST & WSS| S3
+    BRIDGE -->|Outbound HTTPS / Single-Writer| FS
+    BRIDGE -->|Append Parquet| GCS
+    WQB_SVC -.->|Alerts / Summary| FS
 ```
 
 ---
 
-## Bản đồ Repositories
+## Bản đồ Repositories & Modules
 
-| Repo | Vai trò | Tech Stack chính | Trạng thái |
+| Repo / Module | Vai trò | Tech Stack chính | Trạng thái |
 |---|---|---|---|
 | **tensorialpha-docs** *(Repo này)* | Kiến trúc tổng thể, Contracts, Roadmap | Markdown, Mermaid, GitHub Projects | Đang hoạt động |
-| **[tensorialpha-data-platform](https://github.com/ryantr-statinops/tensorialpha-data-platform)** | Data Platform (Ingestion, Processing, FastAPI) | Python 3.11+, `asyncio`, Redpanda, Pydantic v2, TimescaleDB, FastAPI | MVP (Sprints 1–5) · Chờ Sprint 6 |
-| **tensorialpha-ml** | ML Forecasting Service (tích hợp Kronos) | Python, PyTorch, Hugging Face (`Kronos`), FastAPI | Dự kiến (Phase 3) |
-| **tensorialpha-web** | Personal Web Terminal | Vite, React, TypeScript, Tailwind, `lightweight-charts`, Zustand | Dự kiến (Phase 2) |
+| **tensorialpha-platform** | Local MT5 Bot, Outbound Bridge, và WQB Automation (Phase 1C) | Python 3.11+, `mt5linux` (Wine), Pandas/NumPy, Firestore SDK, Parquet | **Phase 1A (Ưu tiên)** |
+| **tensorialpha-web** | Mobile-friendly PWA Monitor & 1-Tap Approve | Vite, React, TypeScript, Tailwind, Firebase SDK | **Phase 1B** |
+| **WQB Automation Service** | Tự động hóa nghiên cứu alpha WorldQuant BRAIN (độc lập MT5) | Python, Contest YAML Profile, Experiment Ledger, Alpha Gate | **Phase 1C** |
+| *Legacy / Deferred* | `tensorialpha-data-platform` (Redpanda/TimescaleDB), `tensorialpha-ml` (Kronos) | Redpanda, TimescaleDB, PyTorch | **Phase 2 (Deferred)** |
 
 ---
 
 ## Tài liệu chi tiết
 
-1. [01 — Kiến trúc 5 Services & Luồng dữ liệu](docs/01-architecture-overview.md)
-2. [02 — Cấu trúc 3+1 Repo & Quy trình GitHub Project](docs/02-repo-topology-and-sync.md)
-3. [03 — Hợp đồng giao tiếp API & ML (Contracts)](docs/03-api-and-ml-contracts.md)
-4. [04 — Đặc tả Frontend (Vite + TypeScript)](docs/04-frontend-spec-vite-ts.md)
-5. [05 — Lộ trình triển khai 4 Phase](docs/05-roadmap-and-phases.md)
-6. [06 — Triển khai, Bảo mật & Tài nguyên](docs/06-deployment-and-security.md)
+1. [01 — Kiến trúc Hybrid & Luồng dữ liệu](docs/01-architecture-overview.md)
+2. [02 — Cấu trúc Repo & Quy trình GitHub Project](docs/02-repo-topology-and-sync.md)
+3. [03 — Hợp đồng Dữ liệu Firestore, GCS & Quy tắc MT5](docs/03-api-and-ml-contracts.md)
+4. [04 — Đặc tả Frontend PWA (Vite + TypeScript)](docs/04-frontend-spec-vite-ts.md)
+5. [05 — Lộ trình triển khai 4 Giai đoạn (1A → 1B → 1C → 2)](docs/05-roadmap-and-phases.md)
+6. [06 — Triển khai, Bảo mật & Kiểm soát Chi phí](docs/06-deployment-and-security.md)
