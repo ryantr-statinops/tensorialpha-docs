@@ -1,45 +1,43 @@
-# 02 — Cấu trúc 3+1 Repo & Quy trình GitHub Project
+# 02 — Cấu trúc Repo & Quy trình GitHub Project
 
 ## Tổng quan
 
-TensoriAlpha áp dụng mô hình **Polyrepo có kiểm soát (3 Repo triển khai + 1 Repo tài liệu)** để tách biệt hoàn toàn môi trường Python Data Engineering, PyTorch ML và Node.js/TypeScript, nhưng vẫn điều phối tập trung trên **1 GitHub Project**.
+TensoriAlpha tổ chức theo mô hình **Polyrepo gọn nhẹ**, tách biệt rõ phần **tài liệu thiết kế**, **lõi thực thi Python (Local + WQB)** và **giao diện PWA (TypeScript)**, nhưng điều phối chung trên **1 GitHub Project**.
 
 ---
 
-## Sơ đồ quan hệ giữa các Repo
+## Sơ đồ quan hệ giữa các Repo / Module
 
 ```mermaid
 flowchart TB
     PROJ["GitHub Project (Roadmap & Board)"]
     DOCS["tensorialpha-docs (Architecture, Contracts, Roadmap)"]
 
-    DOCS -->|Định nghĩa Contract & Spec| R1["tensorialpha-data-platform (Repo 1: Data + FastAPI)"]
-    DOCS -->|Định nghĩa ML Contract| R2["tensorialpha-ml (Repo 2: Kronos)"]
-    DOCS -->|Định nghĩa UI Spec & OpenAPI| R3["tensorialpha-web (Repo 3: Vite + TS)"]
+    DOCS -->|Định nghĩa Contracts & MT5 Rules| R1["tensorialpha-platform (Local MT5 Bot + Outbound Bridge + WQB Module)"]
+    DOCS -->|Định nghĩa PWA Spec & Firestore Rules| R2["tensorialpha-web (Vite PWA trên Firebase Hosting)"]
 
-    PROJ -.->|Theo dõi Issues| DOCS
-    PROJ -.->|Theo dõi Issues| R1
-    PROJ -.->|Theo dõi Issues| R2
-    PROJ -.->|Theo dõi Issues| R3
+    PROJ -.->|Issues| DOCS
+    PROJ -.->|Issues| R1
+    PROJ -.->|Issues| R2
 ```
 
 ---
 
-## Vai trò từng Repo
+## Vai trò từng Repo & Module
 
-| Repo | Phạm vi quản lý | Lý do tách / gộp |
+| Repo / Module | Phạm vi quản lý | Ghi chú kiến trúc |
 |---|---|---|
-| **tensorialpha-docs** | Tài liệu kiến trúc, Contracts, Roadmap | Nơi chốt thiết kế trước khi code ở các repo triển khai |
-| **tensorialpha-data-platform** | Ingestion, Processing, Redpanda, TimescaleDB, FastAPI | 3 service dùng chung Pydantic v2 contracts (`marketstream`) & Docker network |
-| **tensorialpha-ml** | Model weights, PyTorch inference, fine-tuning | Tránh xung đột dependency & cô lập tài nguyên RAM/GPU |
-| **tensorialpha-web** | Vite, React, TypeScript, Charts | Độc lập vòng đời build/deploy static lên Vercel/Cloudflare Pages |
+| **tensorialpha-docs** | Tài liệu kiến trúc, Firestore/MT5 Contracts, Roadmap, Security | Nơi chốt thiết kế trước khi code |
+| **tensorialpha-platform** | **Phase 1A:** MT5 `mt5linux` bridge, Cross-Sectional Portfolio Engine, Outbound Cloud Sync<br>**Phase 1C:** Module `wqb` tách độc lập (Core Skills, Contest YAML, Ledger, Alpha Gate) | Tách riêng entrypoint & dependency giữa MT5 và WQB để không ảnh hưởng lẫn nhau |
+| **tensorialpha-web** | **Phase 1B:** Vite + React + TypeScript Mobile-friendly PWA, Firebase Auth & Firestore SDK | Deploy static lên Firebase Hosting (Always Free) |
+| *Deferred / Archived* | `tensorialpha-data-platform` (Redpanda/TimescaleDB), `tensorialpha-ml` (Kronos PyTorch) | Loại khỏi MVP; giữ ở trạng thái tham khảo cho Phase 2 nếu cần |
 
 ---
 
 ## Quy ước trên GitHub Project
 
-Mọi Issue/Task từ cả 4 repo được gắn vào cùng 1 **GitHub Project** với 3 Custom Fields chuẩn:
+Mọi Issue/Task được gắn vào cùng 1 **GitHub Project** với 3 Custom Fields chuẩn:
 
-- **`Repo`:** `tensorialpha-docs` · `tensorialpha-data-platform` · `tensorialpha-ml` · `tensorialpha-web`
-- **`Phase`:** `Phase 1: FastAPI` · `Phase 2: Vite UI` · `Phase 3: Kronos ML` · `Phase 4: Deploy`
+- **`Repo`:** `tensorialpha-docs` · `tensorialpha-platform` · `tensorialpha-web`
+- **`Phase`:** `Phase 1A: MT5 Bot` · `Phase 1B: Cloud & PWA` · `Phase 1C: WQB Service` · `Phase 2: Deferred`
 - **`Priority`:** `P0 (Core)` · `P1 (Important)` · `P2 (Nice-to-have)`
